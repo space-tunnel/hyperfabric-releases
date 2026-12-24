@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HyperFabric &mdash; Multi-Link Communication Gateway</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root {
+    --bg: #0b1120;
+    --card: #111c33;
+    --border: #233554;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at top right, #122647 0%, var(--bg) 52%);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 36px 20px 64px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 24px;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand h1 { margin: 0; font-size: 1.65rem; letter-spacing: 0.02em; }
+  .brand small { display: block; color: var(--muted); font-size: 0.88rem; }
+  nav a {
+    color: var(--text); text-decoration: none; font-size: 0.92rem;
+    padding: 8px 14px; border: 1px solid var(--border); border-radius: 10px;
+    margin-left: 8px; display: inline-block; background: rgba(17,28,51,0.75);
+  }
+  nav a:hover { border-color: var(--cyan); color: var(--cyan); }
+  .hero { padding: 48px 0 32px; text-align: center; }
+  .pill {
+    display: inline-block; padding: 5px 14px; border-radius: 999px;
+    border: 1px solid rgba(56,189,248,0.45); color: var(--cyan);
+    font-size: 0.8rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
+    background: rgba(56,189,248,0.08);
+  }
+  .hero h2 { font-size: clamp(2rem, 4vw, 3rem); margin: 18px 0 12px; line-height: 1.15; }
+  .hero p { max-width: 720px; margin: 0 auto 28px; color: var(--muted); font-size: 1.06rem; }
+  .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .btn {
+    display: inline-block; padding: 12px 22px; border-radius: 12px; text-decoration: none;
+    font-weight: 700; font-size: 0.95rem; transition: transform 0.12s ease;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary { background: linear-gradient(135deg, var(--cyan), var(--emerald)); color: #061221; }
+  .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+  .section-title { margin: 44px 0 16px; font-size: 1.35rem; border-left: 4px solid var(--cyan); padding-left: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 1.05rem; color: #f8fafc; }
+  .card p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+  .tag {
+    display: inline-block; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 0.74rem; color: var(--emerald); background: rgba(52,211,153,0.1);
+    border: 1px solid rgba(52,211,153,0.3); border-radius: 6px; padding: 2px 7px; margin-bottom: 8px;
+  }
+  .dl-card .meta { font-size: 0.85rem; color: var(--muted); margin: 6px 0 10px; }
+  .hash {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.72rem;
+    word-break: break-all; background: #070d19; border: 1px solid var(--border);
+    padding: 8px 10px; border-radius: 8px; color: #cbd5e1; margin-bottom: 12px;
+  }
+  .dl-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .dl-btn {
+    background: linear-gradient(135deg, var(--cyan), var(--emerald)); color: #061221;
+    text-decoration: none; font-weight: 700; font-size: 0.82rem; padding: 7px 14px; border-radius: 8px;
+  }
+  .copy-btn {
+    background: transparent; color: var(--cyan); border: 1px solid rgba(56,189,248,0.45);
+    border-radius: 8px; padding: 6px 12px; font-size: 0.8rem; cursor: pointer;
+  }
+  .copy-btn:hover { background: rgba(56,189,248,0.12); }
+  .repo-note {
+    margin-top: 14px; padding: 14px 16px; border-radius: 12px;
+    background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.35);
+    font-size: 0.88rem; color: #ddd6fe;
+  }
+  footer {
+    margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--border);
+    color: var(--muted); font-size: 0.85rem; text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg width="46" height="46" viewBox="0 0 64 64" aria-label="HyperFabric Emblem">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0b1120"/>
+            <stop offset="100%" stop-color="#0f203a"/>
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#bg)" stroke="#38bdf8" stroke-opacity="0.75" stroke-width="2"/>
+        <line x1="18" y1="20" x2="46" y2="44" stroke="#a78bfa" stroke-width="4" stroke-linecap="round"/>
+        <line x1="18" y1="44" x2="46" y2="20" stroke="#a78bfa" stroke-width="4" stroke-linecap="round"/>
+        <line x1="18" y1="32" x2="46" y2="32" stroke="#34d399" stroke-width="5.5" stroke-linecap="round"/>
+        <line x1="18" y1="15" x2="18" y2="49" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+        <line x1="46" y1="15" x2="46" y2="49" stroke="#34d399" stroke-width="5.5" stroke-linecap="round"/>
+        <circle cx="32" cy="32" r="5.5" fill="#f8fafc"/>
+      </svg>
+      <div>
+        <h1>HyperFabric</h1>
+        <small>v1.0.0 &bull; Cross-Platform Multi-Link Communication Gateway</small>
+      </div>
+    </div>
+    <nav>
+      <a href="#downloads">Downloads</a>
+      <a href="#stack">Architecture</a>
+      <a href="comic-guide.html">Comic Guide</a>
+      <a href="architecture-paper.md">Tech Paper</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <span class="pill">Free Release &bull; Windows &amp; Android &bull; Architecture Edition</span>
+    <h2>Many physical roads.<br>One unified communication fabric.</h2>
+    <p>
+      HyperFabric bonds USB, Ethernet, Wi-Fi LAN, Wi-Fi Direct/Hotspot, Bluetooth, BLE, and optional Cellular
+      connections inside a shared native Rust core&mdash;exposing a standard virtual network adapter, Enact-As compatibility
+      modes, convergence tools, and cooperative peer-to-peer WAN pooling with zero cloud relays.
+    </p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="comic-guide.html">Read the Comic Guide</a>
+      <a class="btn btn-secondary" href="#downloads">Download v1.0.0</a>
+      <a class="btn btn-secondary" href="architecture-paper.md">System Architecture Paper</a>
+    </div>
+  </section>
+
+  <h2 class="section-title" id="downloads">Release v1.0.0 Downloads</h2>
+  <div class="grid">
+    <div class="card dl-card">
+      <span class="tag">Windows x64 &bull; NSIS</span>
+      <h3>HyperFabric Installer</h3>
+      <div class="meta"><code>HyperFabric_1.0.0_x64-setup.exe</code> &bull; 2.67 MB</div>
+      <div class="hash" id="h-setup">1355af26a11adf8f6f4fec96fe9785caba2c75cdb103e76249cd381cc8421281</div>
+      <div class="dl-actions">
+        <a class="dl-btn" href="[https://github.com/space-tunnel/hyperfabric-releases/releases/download/v1.0.0/HyperFabric_1.0.0_x64-setup.exe](https://github.com/space-tunnel/hyperfabric-releases/releases/download/v1.0.0/HyperFabric_1.0.0_x64-setup.exe)">Download Installer</a>
+        <button class="copy-btn" onclick="copyHash('h-setup', this)">Copy SHA-256</button>
+      </div>
+    </div>
+    <div class="card dl-card">
+      <span class="tag">Windows x64 &bull; Portable</span>
+      <h3>HyperFabric Portable</h3>
+      <div class="meta"><code>HyperFabric-1.0.0-win64-portable.exe</code> &bull; 8.96 MB</div>
+      <div class="hash" id="h-port">c6048fc09bc0ba93ceac566f4f3712c6318e45bbb4ebdc7ac601ed64b15f917e</div>
+      <div class="dl-actions">
+        <a class="dl-btn" href="[https://github.com/space-tunnel/hyperfabric-releases/releases/download/v1.0.0/HyperFabric-1.0.0-win64-portable.exe](https://github.com/space-tunnel/hyperfabric-releases/releases/download/v1.0.0/HyperFabric-1.0.0-win64-portable.exe)">Download Portable</a>
+        <button class="copy-btn" onclick="copyHash('h-port', this)">Copy SHA-256</button>
+      </div>
+    </div>
+    <div class="card dl-card">
+      <span class="tag">Android arm64-v8a &bull; Signed APK</span>
+      <h3>HyperFabric Mobile</h3>
+      <div class="meta"><code>HyperFabric-1.0.0-arm64-release.apk</code> &bull; 3.16 MB</div>
+      <div class="hash" id="h-apk">00d8390c929f06374e2227a98167c5e39327a1f306c18ea2906f776edb7d8c6e</div>
+      <div class="dl-actions">
+        <a class="dl-btn" href="[https://github.com/space-tunnel/hyperfabric-releases/releases/download/v1.0.0/HyperFabric-1.0.0-arm64-release.apk](https://github.com/space-tunnel/hyperfabric-releases/releases/download/v1.0.0/HyperFabric-1.0.0-arm64-release.apk)">Download APK</a>
+        <button class="copy-btn" onclick="copyHash('h-apk', this)">Copy SHA-256</button>
+      </div>
+    </div>
+  </div>
+  <div class="repo-note">
+    <strong>Verification &amp; First-Run Note:</strong> Verify every download against <code>SHA256SUMS.txt</code>.
+    Windows SmartScreen ("More info &rarr; Run anyway") and Android's "Install unknown apps" prompt appear on first install
+    because v1.0.0 is distributed free without paid store certificates.
+  </div>
+
+  <h2 class="section-title" id="stack">Technology Stack Inside HyperFabric</h2>
+  <div class="grid">
+    <div class="card">
+      <span class="tag">fabric-proto</span>
+      <h3>Binary Protocol &amp; Encryption</h3>
+      <p>Compact frame envelopes, selectable <code>ChannelMask</code> bitmask (USB, Ethernet, Wi-Fi LAN, Wi-Fi Direct, optional Cellular, Bluetooth Classic, BLE), and end-to-end <code>SessionCipher</code> framing with no-downgrade enforcement.</p>
+    </div>
+    <div class="card">
+      <span class="tag">fabric-sentinel</span>
+      <h3>3-Tier Auxiliary Control Plane</h3>
+      <p>Assigns the most constrained active link strict priority: P0 interference sentinel, P1 data blueprint metadata (sizes, offsets, BLAKE3 hashes), and P2 micro-payload harvesting&mdash;driving closed-loop dynamic chunk sizing.</p>
+    </div>
+    <div class="card">
+      <span class="tag">fabric-scheduler</span>
+      <h3>Switch-First + Stripe-Bulk Engine</h3>
+      <p>Pre-flight micro-probe calibration, single-path pinning and automatic failover switching for interactive streams, non-overlapping byte-range striping with <code>SACK</code>, direct-offset reassembly, and BLAKE3 verification.</p>
+    </div>
+    <div class="card">
+      <span class="tag">fabric-transports</span>
+      <h3>Adaptive Multi-Lane Transport</h3>
+      <p>Cross-platform socket tuning, zero-allocation frame encoding, resumable <code>.hfresume</code> sync checkpoints, multi-lane physical transports, flow pinning, SWRR single-flow striping, adaptive TCP pacing, and multi-peer mesh relay.</p>
+    </div>
+    <div class="card">
+      <span class="tag">fabric-tun + VpnService</span>
+      <h3>Layer-3 Virtual Network Adapter</h3>
+      <p>Dynamic Wintun loader on Windows paired with Android <code>VpnService</code> (<code>10.88.0.1 &harr; 10.88.0.2</code>), classifying IPv4/IPv6 traffic into interactive and bulk lanes so unmodified applications use the fabric transparently.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Enact-As Mode</span>
+      <h3>LAN, USB Debug &amp; BLE Beacons</h3>
+      <p>Multicast DNS (<code>224.0.0.251:5353</code>) and broadcast reflection, user-mode ADB and <code>scrcpy</code> over the virtual subnet, local Bluetooth coordination, and 20/27-byte BLE manufacturer beacons (<code>0x4846</code>) with cross-subnet peer hints.</p>
+    </div>
+    <div class="card">
+      <span class="tag">fabric-converge + Desktop</span>
+      <h3>Convergence &amp; Operations Suite</h3>
+      <p>Display stream (<code>:19301</code>) and HID input (<code>:19300</code>), WebDAV + HTTP Range virtual drive (<code>:19200</code>), Profiles, Transfer Lock QoS controls, Watchdog recovery, and structured telemetry recording.</p>
+    </div>
+    <div class="card">
+      <span class="tag">WAN Pool (Sprint 8)</span>
+      <h3>Cooperative Multi-Device Proxy</h3>
+      <p>Helper devices run <code>WanExitWorker</code> (<code>:19400</code>) feeding <code>WanPoolAggregator</code> (<code>127.0.0.1:19480</code>): unified HTTP, HTTPS <code>CONNECT</code>, and SOCKS5 proxy with health probes, Weighted/Round-Robin scheduling, failover, and Windows proxy backup/restore.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Hardening Pipeline</span>
+      <h3>Release Security &amp; Packaging</h3>
+      <p>Rust 2024 release builds with LTO, symbol stripping, build-path prefix scrubbing, disabled WebView DevTools, Android R8 full-mode obfuscation, resource shrinking, debug-log stripping, and 4096-bit RSA APK signing.</p>
+    </div>
+  </div>
+
+  <footer>
+    HyperFabric v1.0.0 &bull; Documentation &amp; architecture overview only &bull; Verify every binary with <code>SHA256SUMS.txt</code>.
+  </footer>
+</div>
+<script>
+function copyHash(id, btn) {
+  const txt = document.getElementById(id).textContent.trim();
+  navigator.clipboard.writeText(txt).then(() => {
+    const old = btn.textContent;
+    btn.textContent = "Copied!";
+    setTimeout(() => { btn.textContent = old; }, 1400);
+  });
+}
+</script>
+</body>
+</html>

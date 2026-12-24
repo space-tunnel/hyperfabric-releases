@@ -1,0 +1,108 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{amsmath}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  pdftitle={HyperFabric: Architecture of a Cross-Platform Multi-Link Communication Gateway and Cooperative WAN Pool}
+}
+
+\title{HyperFabric: Architecture of a Cross-Platform Multi-Link Communication Gateway and Cooperative WAN Pool}
+
+\author{
+  \IEEEauthorblockN{HyperFabric Engineering}
+  \IEEEauthorblockA{System Architecture Specification --- Release v1.0.0}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Personal computing devices routinely expose heterogeneous wired and wireless interfaces---including USB forwarding or tethering, wired Ethernet, infrastructure Wi-Fi, Wi-Fi Direct or hotspot links, Bluetooth Classic, Bluetooth Low Energy (BLE), and optional cellular WAN radios---yet conventional applications bind to a single operating-system-selected interface per connection. This paper presents the system architecture of \textbf{HyperFabric v1.0.0}, a symmetric cross-platform communication gateway built around a shared native Rust core with Windows (Tauri v2) and Android (Kotlin and Jetpack Compose) applications. HyperFabric coordinates selectable physical links via a live bitmask, dedicates constrained auxiliary links to a strict-priority three-tier control plane, separates switching-first interactive transport from non-overlapping bulk striping with BLAKE3 integrity verification, exposes Layer-3 virtual interfaces and user-mode Enact-As compatibility layers for unmodified applications, and integrates local cooperative multi-device WAN proxy pooling without cloud relays. This specification intentionally focuses strictly on system architecture and engineering components without presenting quantitative performance figures.
+\end{abstract}
+
+\begin{IEEEkeywords}
+multi-link gateway, virtual network interface, auxiliary control plane, Layer-3 tunneling, Enact-As compatibility, cooperative WAN proxy pooling, Rust, Android VpnService, Wintun
+\end{IEEEkeywords}
+
+\section{Introduction and Design Principles}
+HyperFabric v1.0.0 organizes multi-device communication around seven core architectural principles:
+\begin{enumerate}
+  \item \textbf{Zero payload duplication:} Bulk payloads are never replicated across links; reliability relies on Selective Acknowledgments (\texttt{SACK}), \textbf{BLAKE3} verification, and failover switching.
+  \item \textbf{Explicit channel control:} Sessions carry a live \texttt{ChannelMask} bitmask allowing each interface (including optional metered cellular links) to be toggled independently.
+  \item \textbf{Structured auxiliary control plane:} Constrained links carry strict-priority control signaling, blueprint metadata, and opportunistic micro-payload slices.
+  \item \textbf{Role-separated traffic classes:} Interactive streams follow a single active path with automatic switching, while bulk payloads stripe across non-overlapping byte ranges.
+  \item \textbf{Symmetric native core:} One Rust workspace compiles identically for desktop and mobile targets and exports unified C-ABI and JNI interfaces.
+  \item \textbf{Transparent application compatibility:} Virtual Layer-3 adapters and user-mode Enact-As bridges expose a private subnet (\texttt{10.88.0.0/24}) to unmodified software.
+  \item \textbf{Local-first WAN pooling:} Cooperative multi-device proxy aggregation operates directly among user devices with zero external relay infrastructure.
+\end{enumerate}
+
+\section{Workspace Architecture}
+Table~\ref{tab:crates} summarizes the layered crate structure compiled inside HyperFabric v1.0.0.
+
+\begin{table*}[t]
+\centering
+\caption{HyperFabric v1.0.0 Layered Workspace Architecture}
+\label{tab:crates}
+\begin{tabular}{p{3.2cm}p{12.8cm}}
+\toprule
+\textbf{Crate / Layer} & \textbf{Architectural Responsibility} \\
+\midrule
+\texttt{fabric-proto} & Zero-copy binary wire framing, \texttt{ChannelMask} bitmask, typed frame envelopes (\texttt{MicroProbe}, \texttt{SentinelReport}, \texttt{DataBlueprint}, \texttt{DataChunkHeader}, \texttt{SackFrame}, \texttt{TunPacket}), and end-to-end \texttt{SessionCipher} protection. \\
+\texttt{fabric-sentinel} & Auxiliary-link topology selector (\texttt{select\_topology}), three-tier strict-priority multiplexer (\texttt{SentinelMux}), and closed-loop dynamic chunk-size controller (\texttt{ChunkSizer}). \\
+\texttt{fabric-scheduler} & Pre-flight micro-probe calibration, non-overlapping range allocator (\texttt{BulkDispatcher}), switching-first interactive controller (\texttt{InteractiveSwitcher}), and direct-offset reassembly with BLAKE3 verification. \\
+\texttt{fabric-transports} & Cross-platform socket tuning, stack-encoded streaming frame codec, resumable file sync (\texttt{.hfresume}), multi-lane physical transports, flow pinning, SWRR single-flow striping, adaptive TCP pacing, and multi-peer mesh relay. \\
+\texttt{fabric-tun} & IPv4/IPv6 header inspection, interactive/bulk classification (\texttt{:19300} HID, \texttt{:19301} display), packet bundling, \texttt{VirtualTun} trait, dynamic Wintun FFI loader, and \texttt{PacketGateway}. \\
+\texttt{fabric-converge} & Symmetric binary framing for remote HID events and display stream frames. \\
+\texttt{fabric-bypass} & Structured IPC bridge supporting Enact-As compatibility workflows. \\
+\texttt{fabric-ffi} & Shared \texttt{FabricEngine} runtime, C-ABI and Android JNI (\texttt{NativeBridge}) exports, non-blocking Android TUN descriptor wrapper, and Virtual Drive server hosting. \\
+Desktop \& Android Shells & Tauri v2 Windows application (\texttt{hyperfabric-desktop}) and Kotlin + Jetpack Compose Android client (\texttt{MainActivity}, \texttt{PcScreenActivity}, \texttt{HyperFabricVpnService}, \texttt{LanDiscoveryReflector}, \texttt{AndroidLinkRefreshPipeline}). \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Protocol Framing and Channel Mask}
+Every message in \texttt{fabric-proto} travels inside a compact binary envelope compatible with optional \texttt{SessionCipher} end-to-end protection. When pairing is active, cryptographic framing covers probe negotiation, blueprints, sentinel reports, acknowledgments, and Layer-3 tunnel packets with strict no-downgrade enforcement. The \texttt{ChannelMask} bitmask assigns independent flags to USB (\texttt{0x01}), wired Ethernet (\texttt{0x02}), Wi-Fi infrastructure LAN (\texttt{0x04}), Wi-Fi Direct/hotspot (\texttt{0x08}), opt-in cellular WAN (\texttt{0x10}), Bluetooth Classic (\texttt{0x20}), and BLE (\texttt{0x40}).
+
+\section{Three-Tier Auxiliary Control Plane}
+Within \texttt{fabric-sentinel}, \texttt{SentinelMux} assigns the most constrained active link a strict-priority scheduling order:
+\begin{itemize}
+  \item \textbf{P0 (Interference Sentinel):} Carries live channel-condition reports derived from probe observations and queue pressure; stale readings coalesce in place.
+  \item \textbf{P1 (Data Blueprint):} Delivers payload length, range layout, and the BLAKE3 digest ahead of or alongside bulk chunks.
+  \item \textbf{P2 (Micro-Payload Harvesting):} Reclaims remaining auxiliary capacity for small non-overlapping payload slices without delaying P0 or P1 frames.
+\end{itemize}
+Incoming P0 reports drive \texttt{ChunkSizer}, which adapts chunk sizing dynamically, scales channel weights, pauses degraded links when severe interference occurs, recommends interactive switches, and ramps allocations back upward after consecutive clean intervals (\texttt{CLEAN\_INTERVALS\_FOR\_RAMP}).
+
+\section{Dual-Mode Scheduling and Transport}
+\subsection{Calibration, Switching, and Striping}
+Sessions initialize with scaled \texttt{MicroProbe} frames tailored to each link class so constrained radios are not stalled. In \texttt{fabric-scheduler}, \texttt{InteractiveSwitcher} pins HID, control, and display traffic to one active path with automatic failover when conditions degrade or links disconnect. \texttt{BulkDispatcher} partitions objects into strictly non-overlapping \texttt{RangeAssignment} intervals and migrates unacknowledged ranges upon mid-transfer \texttt{ChannelMask} changes. Receivers pre-allocate offsets from the P1 blueprint, drop arriving chunks directly into target offsets, emit compact \texttt{SackFrame} acknowledgments, and verify final bytes with \textbf{BLAKE3}.
+
+\subsection{Transport Sessions, Pacing, and Mesh Relay}
+\texttt{fabric-transports} combines cross-platform socket tuning (\texttt{TCP\_NODELAY}, \texttt{SO\_KEEPALIVE}, escalating socket-buffer sizing) with zero-allocation streaming frame serialization. Tunnel sessions coordinate multi-lane physical transports, flow pinning for concurrent connections, Smooth Weighted Round-Robin (SWRR) single-flow striping encoded via \texttt{TunPacket} sequence fields with receiver-side reordering, resumable \texttt{.hfresume} checkpoints, adaptive TCP pacing, and multi-peer mesh relay forwarding.
+
+\section{Virtual Interfaces and Enact-As Mode}
+\subsection{Layer-3 Virtual Tunneling}
+On Windows, \texttt{fabric-tun} dynamically loads \texttt{wintun.dll} via pure-Rust FFI with RAII cleanup, removing static MSVC import-library requirements. On Android, \texttt{HyperFabricVpnService} attaches a local \texttt{VpnService} TUN file descriptor configured for non-blocking I/O. Both endpoints share the private subnet \texttt{10.88.0.1} $\leftrightarrow$ \texttt{10.88.0.2}, separating interactive packets (including \texttt{:19300} HID and \texttt{:19301} display) from bundled bulk traffic.
+
+\subsection{User-Mode Enact-As Compatibility}
+\begin{itemize}
+  \item \textbf{Enact-As-LAN:} Reflects multicast DNS (\texttt{224.0.0.251:5353}) and UDP broadcasts across \texttt{10.88.0.0/24} so standard LAN discovery operates transparently.
+  \item \textbf{Enact-As-USB Debugging:} Bridges ADB and \texttt{scrcpy} across the virtual subnet without requiring kernel test-signing mode.
+  \item \textbf{Enact-As-Bluetooth \& BLE Discovery:} Coordinates local bridging with compact 20-byte base and 27-byte extended BLE Manufacturer Specific Data beacons (company ID \texttt{0x4846}). Bit~5 (\texttt{BLE\_FLAG\_HAS\_SUBNET\_HINT}) appends a 7-byte IPv4, port, and CIDR prefix hint (\texttt{SubnetPeerHint}) for multi-NIC and cross-subnet discovery.
+\end{itemize}
+
+\section{Convergence, Operations, and WAN Pooling}
+Above the transport core, HyperFabric integrates \texttt{fabric-converge} for display (\texttt{:19301}) and HID (\texttt{:19300}) framing, a WebDAV and HTTP Range virtual drive (\texttt{:19200}, optional local proxy \texttt{:19209}), saved connection \textbf{Profiles}, \textbf{Transfer Lock} priority controls, a \textbf{Watchdog} recovery guard, and structured \textbf{Telemetry Export}.
+
+Cooperative Multi-Device WAN Pooling connects helper devices running \texttt{WanExitWorker} (\texttt{:19400}) to a primary desktop running \texttt{WanPoolAggregator} (\texttt{127.0.0.1:19480}). The aggregator presents a single local HTTP, HTTPS \texttt{CONNECT}, and SOCKS5 proxy backed by active health probing, Weighted or Round-Robin worker scheduling, automatic failover, parallel byte-range downloading, and backup-and-restore Windows system proxy management.
+
+\section{Release Hardening Pipeline}
+Production v1.0.0 artifacts are compiled with Rust~2024 release optimizations (\texttt{opt-level = 3}, \texttt{lto = "thin"}, \texttt{codegen-units = 1}, \texttt{strip = "symbols"}, \texttt{panic = "unwind"}) and \texttt{CARGO\_ENCODED\_RUSTFLAGS} path-prefix scrubbing to strip local filesystem paths from binaries. Desktop builds disable Tauri WebView DevTools and package an NSIS installer alongside a portable executable. Android builds enable R8 full-mode minification, resource shrinking, debug-log stripping, JNI keep rules for \texttt{com.hyperfabric.core.NativeBridge}, and 4096-bit RSA APK signing. All release artifacts ship with \texttt{SHA256SUMS.txt} verification digests.
+
+\end{document}
