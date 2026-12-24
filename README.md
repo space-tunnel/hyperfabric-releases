@@ -54,7 +54,6 @@ sha256sum -c SHA256SUMS.txt
 
 * **Windows SmartScreen:** Because v1.0.0 is distributed free without a paid EV certificate, Windows may show an unrecognized publisher dialog on first launch. Verify the SHA-256 hash above, then select **More info -> Run anyway**. Run HyperFabric as Administrator when enabling the Wintun Layer-3 virtual tunnel.
 * **Android Sideloading:** Allow **Install unknown apps** for your browser or file manager after confirming the APK SHA-256 hash. Android `VpnService` runs strictly locally for peer-to-peer device linking (`10.88.0.0/24`) with no remote data collection.
-* **Free Automatic Android Updates (Obtainium):** Install [Obtainium](https://github.com/ImranR98/Obtainium) and add this repository's public Releases URL to check and install future APK releases directly.
 
 ---
 
