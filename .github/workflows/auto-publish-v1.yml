@@ -1,0 +1,31 @@
+name: Auto-Publish HyperFabric v1.0.0
+
+on:
+  schedule:
+    # 18:30 UTC on Dec 24, 2026 = 12:00 AM IST on Dec 25, 2026
+    - cron: '30 18 24 12 *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  publish-draft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish draft release v1.0.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RELEASE_ID=$(gh api "repos/${{ github.repository }}/releases" \
+            --jq '.[] | select(.draft == true and .tag_name == "v1.0.0") | .id' | head -n 1)
+
+          if [ -z "$RELEASE_ID" ]; then
+            echo "No draft release named v1.0.0 found (already published or missing)."
+            exit 0
+          fi
+
+          echo "Publishing draft release ID: $RELEASE_ID"
+          echo '{"draft":false}' | gh api --method PATCH \
+            "repos/${{ github.repository }}/releases/${RELEASE_ID}" --input -
+          echo "Release v1.0.0 is now live."
